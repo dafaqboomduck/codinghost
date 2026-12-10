@@ -68,6 +68,7 @@ const composerOpen = () => S.composer || !!S.draft || (S.plans !== null && !S.pl
 const FORM_TEXT = {
   python: { placeholder: "Topic, e.g. Python lists and loops", note: "Python standard library only. Topics that need numpy, pandas, requests and similar packages are not supported." },
   javascript: { placeholder: "Topic, e.g. JavaScript arrays and loops", note: "Core JavaScript only. Topics that need the DOM, Node.js or libraries such as React, Express or lodash are not supported." },
+  c: { placeholder: "Topic, e.g. C arrays and pointers", note: "Standard C only. Topics that need POSIX calls, threads, sockets, files, C++ or libraries such as SDL or ncurses are not supported." },
 };
 const LEVELS = ["beginner", "intermediate", "advanced"];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

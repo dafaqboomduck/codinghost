@@ -1,6 +1,7 @@
 async function boot() {
   renderHome();
   runner.start();
+  cRunner.start();
   const caps = await resolveCaps();
   dbg.log("caps", { sample: !!caps.sample, db: !!caps.db, user: !!caps.user });
   if (!caps.db) {

@@ -6,6 +6,9 @@ function exerciseProblems(lang, ex) {
     if (typeof ex[f] !== "string" || !ex[f].trim()) problems.push(`Field "${f}" is missing or empty.`);
   }
   if (typeof ex.function_name === "string" && !lang.ident.test(ex.function_name)) problems.push(`"function_name" is not a valid ${lang.label} name.`);
+  else if (typeof ex.function_name === "string" && lang.reserved && (lang.reserved.has(ex.function_name) || ex.function_name.startsWith(lang.reservedPrefix))) {
+    problems.push(`"function_name" "${ex.function_name}" is reserved in ${lang.label} or used by the test harness. Pick another name.`);
+  }
   if (!Array.isArray(ex.tests)) {
     problems.push(`"tests" is not a list.`);
     return problems;
@@ -31,22 +34,26 @@ const STRING_LITERAL = /^(['"]).*\1$/;
 // Inline code in the task that also appears in the reference solution gives the answer away,
 // like `r"\d+"` or `n % 2 == 0`. Plain names and plain strings are skipped: the task has to name
 // the function and its parameters, and values like `None` or `'even'` are part of the spec.
+// So is anything the starter code already shows, such as a C parameter `const char *s`.
 function leakProblems(lang, ex) {
   const problems = [];
   const leaks = (ex.prompt_md.match(/`[^`\n]+`/g) || [])
     .map((span) => span.slice(1, -1).trim())
     .filter((code) => code.length >= 3 && !code.includes(ex.function_name) && !lang.ident.test(code) && !STRING_LITERAL.test(code))
+    .filter((code) => !ex.starter_code.includes(code))
     .filter((code) => ex.reference_solution.includes(code));
   if (leaks.length) problems.push(`"prompt_md" gives away part of the solution: ${leaks.map((c) => "`" + c + "`").join(", ")}. Describe only the behavior, and leave the tool to the lesson and "hint_md".`);
   return problems;
 }
 
 // An example that uses the exercise's function, or repeats a line of its solution, shows the answer one screen early.
-// Short lines like `return result` are skipped: they appear in almost any example.
+// Short lines like `return result` are skipped: they appear in almost any example. So are lines the
+// starter code already has (the signature, C's #include lines): they give nothing away.
 function exampleLeaks(code, ex) {
   if (code.includes(ex.function_name)) return true;
   const lines = new Set(code.split("\n").map((l) => l.trim()));
-  return ex.reference_solution.split("\n").slice(1).map((l) => l.trim()).some((l) => l.length >= 10 && lines.has(l));
+  const given = new Set(String(ex.starter_code || "").split("\n").map((l) => l.trim()));
+  return ex.reference_solution.split("\n").slice(1).map((l) => l.trim()).some((l) => l.length >= 10 && !given.has(l) && lines.has(l));
 }
 
 // Keeps the lessons that still have exercises, groups exercises under their lesson in lesson order,

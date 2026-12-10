@@ -163,3 +163,20 @@ test("$ patterns in a test's string stay literal", async () => {
   assert.equal(r.results[0].status, "pass");
   assert.equal(r.results[0].actual, '"a$&b$\'c"');
 });
+
+test("sample C plan: reference solutions pass, repairs pass, starter code fails", async () => {
+  const plan = JSON.parse(readFileSync(path.join(root, "app/dev/sample-plan-c.json"), "utf8"));
+  const broken = new Set(["ex3"]); // deliberate test bug for the repair path in the dev shim
+  for (const ex of plan.exercises) {
+    const r = await run(ex.reference_solution, ex.function_name, ex.tests);
+    const ok = r.error === null && r.results.every((x) => x.status === "pass");
+    assert.equal(ok, !broken.has(ex.id), ex.id + ": " + JSON.stringify(r));
+    const s = await run(ex.starter_code, ex.function_name, ex.tests);
+    assert.equal(s.error, null, ex.id + " starter compiles: " + s.error);
+    assert.ok(s.results.some((x) => x.status !== "pass"), ex.id + " starter fails a test");
+  }
+  for (const ex of Object.values(plan._dev_repairs)) {
+    const r = await run(ex.reference_solution, ex.function_name, ex.tests);
+    assert.ok(r.error === null && r.results.every((x) => x.status === "pass"), "repair " + ex.id + ": " + JSON.stringify(r));
+  }
+});

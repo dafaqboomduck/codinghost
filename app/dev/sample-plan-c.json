@@ -1,0 +1,224 @@
+{
+  "topic": "C arrays and strings",
+  "level": "beginner",
+  "summary": "Practice walking C arrays with an index and a length, then reading C strings character by character.",
+  "_dev_note": "ex3 has a deliberate test bug (expected 7 vowels instead of 8) so the repair path runs; _dev_repairs holds the fixed version.",
+  "_dev_repairs": {
+    "ex3": {
+      "id": "ex3",
+      "lesson_id": "l2",
+      "title": "Count the vowels",
+      "concept": "walking a string to its '\\0'",
+      "prompt_md": "Write `count_vowels(s)`. It returns how many characters of the string `s` are vowels (a, e, i, o or u, lowercase or uppercase).",
+      "hint_md": "A C string ends at the character '\\0', so step through it one character at a time until you reach that end.",
+      "function_name": "count_vowels",
+      "starter_code": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    // Return the number of vowels in s.\n    return 0;\n}\n",
+      "reference_solution": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    int count = 0;\n    for (; *s != '\\0'; s++) {\n        char c = (char)tolower((unsigned char)*s);\n        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') count++;\n    }\n    return count;\n}\n",
+      "tests": [
+        {
+          "args_c": "\"banana\"",
+          "expected_c": "3",
+          "hidden": false
+        },
+        {
+          "args_c": "\"Rhythm\"",
+          "expected_c": "0",
+          "hidden": false
+        },
+        {
+          "args_c": "\"AEIOU and you\"",
+          "expected_c": "8",
+          "hidden": true
+        }
+      ]
+    }
+  },
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "Arrays and their length",
+      "pages": [
+        {
+          "title": "Indexing an array",
+          "body_md": "An array holds values of one type side by side. Read one with its **index**, counting from 0. A function that receives an array also needs its length, because the array itself does not carry one.",
+          "examples": [
+            {
+              "code": "int primes[] = {2, 3, 5, 7};\nprintf(\"%d\\n\", primes[0]);  // 2\nprintf(\"%d\\n\", primes[3]);  // 7",
+              "note": "The last valid index is one less than the number of items."
+            }
+          ]
+        },
+        {
+          "title": "for loops over an array",
+          "body_md": "A `for` loop with a counter from 0 up to the length visits every item once, in order.",
+          "examples": [
+            {
+              "code": "int temps[] = {18, 21, 19};\nint warm = 0;\nfor (int i = 0; i < 3; i++) {\n    if (temps[i] > 20) warm++;\n}\nprintf(\"%d\\n\", warm);  // 1",
+              "note": "A variable declared before the loop keeps the answer between steps."
+            }
+          ]
+        },
+        {
+          "title": "Integer division and casts",
+          "body_md": "Dividing two `int` values drops the fraction. Cast one side to `double` first to keep it.",
+          "examples": [
+            {
+              "code": "int a = 7, b = 2;\nprintf(\"%d\\n\", a / b);           // 3\nprintf(\"%.1f\\n\", (double)a / b);  // 3.5",
+              "note": "Only one operand needs the cast; the other is converted to match."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "l2",
+      "title": "Strings are char arrays",
+      "pages": [
+        {
+          "title": "The '\\0' terminator",
+          "body_md": "A C string is an array of `char` that ends with the character `'\\0'`. Code that reads a string stops when it reaches that character.",
+          "examples": [
+            {
+              "code": "const char *word = \"cat\";\nint n = 0;\nwhile (word[n] != '\\0') n++;\nprintf(\"%d\\n\", n);  // 3",
+              "note": "The terminator is not counted as part of the text."
+            }
+          ]
+        },
+        {
+          "title": "toupper() and tolower()",
+          "body_md": "`toupper` and `tolower` from `ctype.h` convert one character. Characters that are not letters come back unchanged.",
+          "examples": [
+            {
+              "code": "#include <ctype.h>\nprintf(\"%c\\n\", toupper('q'));  // Q\nprintf(\"%c\\n\", tolower('Z'));  // z\nprintf(\"%c\\n\", toupper('4'));  // 4",
+              "note": "They take and return one character at a time, not a whole string."
+            }
+          ]
+        },
+        {
+          "title": "malloc() for a new string",
+          "body_md": "`malloc` from `stdlib.h` reserves memory that outlives the function, so a function can build a new string and return it. Reserve one extra byte for the `'\\0'`.",
+          "examples": [
+            {
+              "code": "#include <stdlib.h>\nchar *copy = malloc(4);\ncopy[0] = 'h'; copy[1] = 'e'; copy[2] = 'y'; copy[3] = '\\0';\nprintf(\"%s\\n\", copy);  // hey\nfree(copy);",
+              "note": "Whoever gets the string frees it when done."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ex1",
+      "lesson_id": "l1",
+      "title": "Sum an array",
+      "concept": "looping over an array",
+      "prompt_md": "Write `sum_array(nums, n)`. It returns the sum of the first `n` numbers in the array `nums`.",
+      "hint_md": "Keep a running total in a variable declared before the loop, and add each item to it.",
+      "function_name": "sum_array",
+      "starter_code": "int sum_array(const int *nums, int n) {\n    // Return the sum of the n numbers in nums.\n    return 0;\n}\n",
+      "reference_solution": "int sum_array(const int *nums, int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += nums[i];\n    return total;\n}\n",
+      "tests": [
+        {
+          "args_c": "(int[]){1, 2, 3}, 3",
+          "expected_c": "6",
+          "hidden": false
+        },
+        {
+          "args_c": "(int[]){5}, 1",
+          "expected_c": "5",
+          "hidden": false
+        },
+        {
+          "args_c": "(int[]){-2, 2, 7}, 3",
+          "expected_c": "7",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "ex2",
+      "lesson_id": "l1",
+      "title": "Average",
+      "concept": "integer division and casts",
+      "prompt_md": "Write `average(nums, n)`. It returns the mean of the `n` numbers in `nums` as a `double`, without dropping the fraction. `n` is at least 1.",
+      "hint_md": "Add the numbers as integers, then think about which type the division happens in.",
+      "function_name": "average",
+      "starter_code": "double average(const int *nums, int n) {\n    // Return the mean of the n numbers in nums.\n    return 0.0;\n}\n",
+      "reference_solution": "double average(const int *nums, int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += nums[i];\n    return (double)total / n;\n}\n",
+      "tests": [
+        {
+          "args_c": "(int[]){1, 2}, 2",
+          "expected_c": "1.5",
+          "hidden": false
+        },
+        {
+          "args_c": "(int[]){4, 4, 4}, 3",
+          "expected_c": "4.0",
+          "hidden": false
+        },
+        {
+          "args_c": "(int[]){1, 2, 2}, 3",
+          "expected_c": "5.0 / 3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "ex3",
+      "lesson_id": "l2",
+      "title": "Count the vowels",
+      "concept": "walking a string to its '\\0'",
+      "prompt_md": "Write `count_vowels(s)`. It returns how many characters of the string `s` are vowels (a, e, i, o or u, lowercase or uppercase).",
+      "hint_md": "A C string ends at the character '\\0', so step through it one character at a time until you reach that end.",
+      "function_name": "count_vowels",
+      "starter_code": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    // Return the number of vowels in s.\n    return 0;\n}\n",
+      "reference_solution": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    int count = 0;\n    for (; *s != '\\0'; s++) {\n        char c = (char)tolower((unsigned char)*s);\n        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') count++;\n    }\n    return count;\n}\n",
+      "tests": [
+        {
+          "args_c": "\"banana\"",
+          "expected_c": "3",
+          "hidden": false
+        },
+        {
+          "args_c": "\"Rhythm\"",
+          "expected_c": "0",
+          "hidden": false
+        },
+        {
+          "args_c": "\"AEIOU and you\"",
+          "expected_c": "7",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "ex4",
+      "lesson_id": "l2",
+      "title": "Shout it",
+      "concept": "building a new string with malloc",
+      "prompt_md": "Write `shout(s)`. It returns a new string: `s` in uppercase with one `!` added at the end. The caller frees the result.",
+      "hint_md": "The new string needs room for every character of `s`, the `!` and the terminator.",
+      "function_name": "shout",
+      "starter_code": "#include <ctype.h>\n#include <stdlib.h>\n#include <string.h>\n\nchar *shout(const char *s) {\n    // Return a new uppercase copy of s with \"!\" at the end.\n    return NULL;\n}\n",
+      "reference_solution": "#include <ctype.h>\n#include <stdlib.h>\n#include <string.h>\n\nchar *shout(const char *s) {\n    size_t n = strlen(s);\n    char *out = malloc(n + 2);\n    for (size_t i = 0; i < n; i++) out[i] = (char)toupper((unsigned char)s[i]);\n    out[n] = '!';\n    out[n + 1] = '\\0';\n    return out;\n}\n",
+      "tests": [
+        {
+          "args_c": "\"hi\"",
+          "expected_c": "\"HI!\"",
+          "hidden": false
+        },
+        {
+          "args_c": "\"Go team\"",
+          "expected_c": "\"GO TEAM!\"",
+          "hidden": false
+        },
+        {
+          "args_c": "\"\"",
+          "expected_c": "\"!\"",
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

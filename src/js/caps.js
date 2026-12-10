@@ -45,13 +45,14 @@ function devCaps() {
   const canned = {};
   // The plan and repair prompts both name the course language.
   const getCanned = async (input) => {
-    const file = /JavaScript practice course/.test(String(input)) ? "dev/sample-plan-js.json" : "dev/sample-plan.json";
+    const text = String(input);
+    const file = /JavaScript practice course/.test(text) ? "dev/sample-plan-js.json" : /\bC practice course/.test(text) ? "dev/sample-plan-c.json" : "dev/sample-plan.json";
     return canned[file] || (canned[file] = await (await fetch(file)).json());
   };
   const sample = async (input, opts = {}) => {
     const text = String(input).includes("already passes every test")
       ? "Clear and correct. **One idea:** give each value a name that says what it holds, so the `return` line reads like the task."
-      : "Look at what your loop does with each item. **Which variable** holds the answer, and do you return it at the end? Try printing it inside the loop with `print(...)` to see how it changes.";
+      : "Look at what your loop does with each item. **Which variable** holds the answer, and do you return it at the end? Try printing it inside the loop to see how it changes.";
     let acc = "";
     for (const word of text.split(" ")) {
       await new Promise((r) => setTimeout(r, 25));
@@ -71,6 +72,7 @@ function devCaps() {
     if (/^Topic: (hello|how are you)/im.test(String(input))) return { not_a_topic: true };
     if (/^Topic: .*numpy/im.test(String(input))) return { unsupported_package: "numpy", suggestion: "lists of numbers with the statistics module" };
     if (/^Topic: .*react/im.test(String(input))) return { unsupported_package: "React", suggestion: "building HTML strings from arrays of objects" };
+    if (/^Topic: .*ncurses/im.test(String(input))) return { unsupported_package: "ncurses", suggestion: "drawing a text grid into a char array" };
     if (opts.onText) opts.onText({ text: JSON.stringify(plan), delta: "" });
     // Picked-topic prompts are kept so the e2e test can check which earlier topics were sent.
     if (String(input).includes("Topic: pick one yourself")) {

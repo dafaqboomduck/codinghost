@@ -42,7 +42,7 @@ const LANGS = {
     file: "solution.c",
     mode: "text/x-csrc",
     indent: 4,
-    prompt: "$ ",
+    prompt: "> ",
     ident: /^[A-Za-z_][A-Za-z0-9_]*$/,
     argsKey: "args_c",
     expectedKey: "expected_c",

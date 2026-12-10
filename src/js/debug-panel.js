@@ -17,11 +17,11 @@
   function render() {
     pending = false;
     if (panel.hidden) return;
-    const st = runner.status;
     const saved = dbg.path
       ? (dbg.saveError ? "Not saved: " + dbg.saveError : dbg.savedAt ? "Saved to " + dbg.path + " at " + dbg.savedAt.toLocaleTimeString() : "Saving to " + dbg.path + "…")
       : "Not saved yet (waiting for sign-in).";
-    meta.textContent = "Session " + dbg.sessionId + " · Python " + st.state + (st.mode ? " (" + st.mode + ")" : "") + " · " + dbg.entries.length + " entries. " + saved + " Claude in chat can read this log.";
+    meta.textContent = "Session " + dbg.sessionId + " · " +
+      Object.values(LANGS).map((L) => { const st = L.runner.status; return L.label + " " + st.state + (st.mode ? " (" + st.mode + ")" : ""); }).join(", ") + " · " + dbg.entries.length + " entries. " + saved + " Claude in chat can read this log.";
     lines.textContent = dbg.entries.slice(-120).map(line).join("\n");
     lines.scrollTop = lines.scrollHeight;
   }

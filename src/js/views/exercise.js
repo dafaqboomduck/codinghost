@@ -224,8 +224,8 @@ function renderActions() {
   const ex = S.plan.exercises[S.index];
   const st = exState(ex);
   const L = langOf(S.plan);
-  const pyReady = L.runner.status.state === "ready";
-  const busy = S.running || !pyReady;
+  const ready = L.runner.status.state === "ready";
+  const busy = S.running || !ready;
   el.textContent = "";
   notes.textContent = "";
   const next = S.plan.exercises[S.index + 1];
@@ -234,8 +234,8 @@ function renderActions() {
     h("button", { class: "btn", type: "button", disabled: busy, onclick: () => doRun(true) }, "Submit", h("span", { class: "kbd", text: "Ctrl+Shift+↵" })),
     isDone(st) && next ? nextButton(ex, next) : "",
   );
-  if (!pyReady) {
-    notes.append(h("div", { class: "notice " + (L.runner.status.state === "failed" ? "bad" : "warn"), text: L.runner.status.state === "failed" ? L.label + " could not load: " + L.runner.status.detail : "Loading Python… the first load takes a few seconds." }));
+  if (!ready) {
+    notes.append(h("div", { class: "notice " + (L.runner.status.state === "failed" ? "bad" : "warn"), text: L.runner.status.state === "failed" ? L.label + " could not load: " + L.runner.status.detail : "Loading " + L.label + "… the first load takes a few seconds." }));
   }
   if (S.confirm === "reset") {
     notes.append(h("div", { class: "confirm" },

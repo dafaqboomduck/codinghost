@@ -393,6 +393,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); outline: 2
 .CodeMirror-activeline-background { background: var(--sunken); }
 .CodeMirror-gutter-filler, .CodeMirror-scrollbar-filler { background: var(--code-bg); }
 .cm-keyword { color: var(--syn-kw); font-weight: 500; }
+.cm-type, .cm-variable-3 { color: var(--syn-kw); } /* C types such as int and size_t (clike mode) */
 .cm-string, .cm-string-2 { color: var(--syn-str); }
 .cm-number, .cm-atom { color: var(--syn-num); }
 .cm-comment { color: var(--syn-com); font-style: italic; }

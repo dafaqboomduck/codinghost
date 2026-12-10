@@ -99,6 +99,7 @@ function cWasi({ args, files, onStdout, onStderr, onResult, resultFd }) {
         fds.set(nextFd, { path, node: nodeOf(path), pos: 0, append: !!(fdflags & 1) });
       }
       view().setUint32(outFd, nextFd++, true);
+      if (nextFd === resultFd) nextFd++; // a real file on resultFd would be read as test results
       return E.SUCCESS;
     },
     fd_close(fd) { return fds.delete(fd) || fd <= 3 ? E.SUCCESS : E.BADF; },
@@ -216,7 +217,7 @@ async function cWorkerMain(msg, post, wasi, trapMessage, resultFd) {
   files.set("/work/main.c", new TextEncoder().encode(source));
   const dec = new TextDecoder();
 
-  async function exec(module, args) {
+  async function exec(module, args, resultFd) {
     const out = [], err = [], res = [];
     const w = wasi({ args, files, resultFd, onStdout: (c) => out.push(c), onStderr: (c) => err.push(c), onResult: (c) => res.push(c) });
     const instance = await WebAssembly.instantiate(module, w.imports);
@@ -237,7 +238,7 @@ async function cWorkerMain(msg, post, wasi, trapMessage, resultFd) {
   post({ type: "compiled", ok, stderr: cc.stderr + (cc.trap ? "\n" + cc.trap : "") });
   if (!ok) return;
   const module = await WebAssembly.compile(files.get("/work/a.wasm"));
-  for (let i = 0; i < testCount; i++) post(Object.assign({ type: "test", index: i }, await exec(module, ["solution", String(i)])));
+  for (let i = 0; i < testCount; i++) post(Object.assign({ type: "test", index: i }, await exec(module, ["solution", String(i)], resultFd)));
   post({ type: "done" });
 }
 
@@ -252,6 +253,10 @@ function cHarnessSource(code, fnName, tests) {
   const harness = String.raw`
 #undef main
 #line 1 "harness"
+// Tests may use bool, true, false and NULL without the learner having included their headers.
+// These two headers define only macros and types, so they cannot clash with a learner's function.
+#include <stdbool.h>
+#include <stddef.h>
 // Prototypes instead of #include: a header pulled in after the learner's code could clash with
 // a function they named the same. These match the libc headers, so including those is fine too.
 int snprintf(char *, unsigned long, const char *, ...);
@@ -308,7 +313,7 @@ CASES  }
 `;
   const cases = tests.map((t, i) => "  case " + i + ": {\n#line " + (i + 1) + " \"test\"\n    CH_CHECK(" + fnName + "(" + (t.args_c || "") + "), (" + t.expected_c + "));\n#line " + (i + 1) + " \"harness\"\n    break;\n  }\n").join("");
   const source = prefix + code + (code.endsWith("\n") ? "" : "\n") +
-    harness.replace("RESULT_FD", String(C_RESULT_FD)).replace("CASES", cases);
+    harness.replace("RESULT_FD", String(C_RESULT_FD)).replace("CASES", () => cases);
   return { source, userStart: 3 };
 }
 
@@ -334,7 +339,6 @@ function cWarnings(stderr) {
 
 const cRunner = (() => {
   const MAX_OUT = 20000;
-  const C_BASE = new URL("c/", location.href).href;
   const supported = typeof Worker === "function" && typeof Blob === "function" && typeof WebAssembly === "object";
   const listeners = new Set();
   let status = { state: "idle", detail: "", mode: "worker" };
@@ -363,6 +367,7 @@ const cRunner = (() => {
     } else {
       setStatus("loading");
       ready = (async () => {
+        const C_BASE = new URL("c/", location.href).href; // absolute: the workers run from blob: URLs
         const [wasm, json] = await Promise.all([
           fetch(C_BASE + "cc.wasm").then((r) => { if (!r.ok) throw new Error("C compiler could not be loaded (HTTP " + r.status + ")"); return r.arrayBuffer(); }),
           fetch(C_BASE + "sysroot.json").then((r) => { if (!r.ok) throw new Error("C headers could not be loaded (HTTP " + r.status + ")"); return r.json(); }),
@@ -412,8 +417,11 @@ const cRunner = (() => {
         return failResult("error: define a function named '" + fnName + "'");
       }
       if (err.from === "test") {
+        // Either the test is wrong or the learner changed the function's parameters or return type.
+        const t = tests[err.line - 1];
         return failResult("Bad test definition (test " + err.line + "): " + err.message +
-          "\n    The test calls " + fnName + "(" + (tests[err.line - 1] && tests[err.line - 1].args_c) + "). Check that the function takes these arguments and returns a value.");
+          "\n    The test calls " + fnName + "(" + (t ? t.args_c : "") + ") and compares the result with " + (t ? t.expected_c : "?") +
+          ".\n    Keep the parameters and the return type from the starter code.");
       }
       return failResult("Runner error: " + err.message);
     }
@@ -458,7 +466,8 @@ const cRunner = (() => {
           if (worker) worker.terminate();
           worker = null;
           stage = "idle";
-          const res = extra && extra.error && !extra.timed_out ? failResult(extra.error) : Object.assign(collect(fn, tests, messages), extra || {});
+          // Results of tests that finished stay, whatever stopped the run.
+          const res = Object.assign(collect(fn, tests, messages), extra || {});
           res.ms = performance.now() - t0;
           logEnd(id, res);
           resolve(res);

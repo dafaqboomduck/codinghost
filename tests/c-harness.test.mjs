@@ -142,3 +142,24 @@ test("limits.h and puts(\"\") fixes are in the vendored libc", async () => {
   const r = await run(code, "f", [{ args_c: "", expected_c: "0" }]);
   assert.equal(r.stdout, "-2147483648 4294967295 7|\n");
 });
+
+test("tests may use true, false and NULL without the learner including headers", async () => {
+  const r = await run("int pos(int x) { return x > 0; }\nchar *nothing(void) { return 0; }", "pos", [{ args_c: "3", expected_c: "true" }]);
+  assert.equal(r.error, null);
+  const n = await run("char *nothing(void) { return 0; }", "nothing", [{ args_c: "", expected_c: "NULL" }]);
+  assert.equal(n.results[0].status, "pass");
+  assert.equal(n.results[0].actual, "NULL");
+});
+
+test("learner code that includes every header still compiles with the harness's prototypes", async () => {
+  const headers = ["stdio", "stdlib", "string", "ctype", "math", "stdbool", "stdint", "inttypes", "limits", "float", "stddef", "stdarg", "assert", "errno", "time", "unistd"];
+  const code = headers.map((h) => "#include <" + h + ".h>").join("\n") + "\nint add(int a, int b) { return a + b; }\n";
+  const r = await run(code, "add", add);
+  assert.equal(r.error, null);
+});
+
+test("$ patterns in a test's string stay literal", async () => {
+  const r = await run("const char *echo(const char *s) { return s; }", "echo", [{ args_c: '"a$&b$\'c"', expected_c: '"a$&b$\'c"' }]);
+  assert.equal(r.results[0].status, "pass");
+  assert.equal(r.results[0].actual, '"a$&b$\'c"');
+});

@@ -31,7 +31,8 @@ export PATH="$TMP/bin:$PATH"
 git clone --quiet "$XCC_REPO" "$TMP/xcc"
 cd "$TMP/xcc"
 git checkout --quiet "$XCC_COMMIT"
-# Fixes INT_MIN/UINT_MAX/LONG_MIN types (they broke printf varargs) and puts("").
+# Fixes INT_MIN/UINT_MAX/LONG_MIN types (they broke printf varargs), puts(""), printf's h and hh
+# modifiers, and the size of (char[]){"text"} compound literals (it was 1).
 git apply "$ROOT/scripts/xcc.patch"
 
 # wcc-gen2 builds the native wcc, its libc, then wcc compiling itself to cc.wasm.

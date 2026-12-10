@@ -329,6 +329,21 @@ function cCompileError(stderr) {
   return null;
 }
 
+// Which header declares a standard name. xcc rejects a call to an undeclared function (gcc only
+// warns), so a missing #include is a common first error; the message then names the header.
+const C_HEADER_OF = {};
+for (const [header, names] of Object.entries({
+  "stdio.h": "printf puts putchar snprintf sprintf fprintf fputs sscanf NULL",
+  "string.h": "strlen strcpy strncpy strcmp strncmp strcat strncat strchr strrchr strstr strdup memcpy memmove memset memcmp",
+  "stdlib.h": "malloc calloc realloc free abs labs atoi atol strtol qsort bsearch exit rand srand",
+  "ctype.h": "isalpha isdigit isalnum isspace isupper islower ispunct isprint toupper tolower",
+  "math.h": "sqrt pow fabs floor ceil round fmod log exp sin cos tan",
+  "stdbool.h": "bool true false",
+  "stddef.h": "size_t",
+  "limits.h": "INT_MAX INT_MIN UINT_MAX LLONG_MAX LLONG_MIN CHAR_MAX",
+  "stdint.h": "int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t",
+})) for (const n of names.split(" ")) C_HEADER_OF[n] = header;
+
 // Warnings for the learner's own code, as gcc-style "solution.c:3: warning: ..." lines.
 function cWarnings(stderr) {
   return String(stderr || "").split("\n")
@@ -411,7 +426,10 @@ const cRunner = (() => {
       const err = cCompileError(compiled.stderr);
       if (!err) return failResult("Compile error:\n" + compiled.stderr.trim());
       if (err.from === "solution") {
-        return failResult("error: " + err.message + "\n    at line " + err.line + " of solution.c" + (err.context ? "\n" + err.context : ""), { error_line: err.line });
+        const missing = err.message.match(/^`(\w+)' undeclared/);
+        const header = missing && Object.prototype.hasOwnProperty.call(C_HEADER_OF, missing[1]) ? C_HEADER_OF[missing[1]] : null;
+        const hint = header ? "\n" + missing[1] + " is declared in <" + header + ">: add #include <" + header + "> at the top of your code." : "";
+        return failResult("error: " + err.message + "\n    at line " + err.line + " of solution.c" + (err.context ? "\n" + err.context : "") + hint, { error_line: err.line });
       }
       if (new RegExp("^`" + fnName + "' undeclared").test(err.message)) {
         return failResult("error: define a function named '" + fnName + "'");

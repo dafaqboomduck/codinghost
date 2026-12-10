@@ -12,7 +12,7 @@
       "prompt_md": "Write `count_vowels(s)`. It returns how many characters of the string `s` are vowels (a, e, i, o or u, lowercase or uppercase).",
       "hint_md": "A C string ends at the character '\\0', so step through it one character at a time until you reach that end.",
       "function_name": "count_vowels",
-      "starter_code": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    // Return the number of vowels in s.\n    return 0;\n}\n",
+      "starter_code": "#include <ctype.h>\n#include <stdio.h>\n\nint count_vowels(const char *s) {\n    // Return the number of vowels in s.\n    return 0;\n}\n",
       "reference_solution": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    int count = 0;\n    for (; *s != '\\0'; s++) {\n        char c = (char)tolower((unsigned char)*s);\n        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') count++;\n    }\n    return count;\n}\n",
       "tests": [
         {
@@ -116,7 +116,7 @@
       "prompt_md": "Write `sum_array(nums, n)`. It returns the sum of the first `n` numbers in the array `nums`.",
       "hint_md": "Keep a running total in a variable declared before the loop, and add each item to it.",
       "function_name": "sum_array",
-      "starter_code": "int sum_array(const int *nums, int n) {\n    // Return the sum of the n numbers in nums.\n    return 0;\n}\n",
+      "starter_code": "#include <stdio.h>\n\nint sum_array(const int *nums, int n) {\n    // Return the sum of the n numbers in nums.\n    return 0;\n}\n",
       "reference_solution": "int sum_array(const int *nums, int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += nums[i];\n    return total;\n}\n",
       "tests": [
         {
@@ -144,7 +144,7 @@
       "prompt_md": "Write `average(nums, n)`. It returns the mean of the `n` numbers in `nums` as a `double`, without dropping the fraction. `n` is at least 1.",
       "hint_md": "Add the numbers as integers, then think about which type the division happens in.",
       "function_name": "average",
-      "starter_code": "double average(const int *nums, int n) {\n    // Return the mean of the n numbers in nums.\n    return 0.0;\n}\n",
+      "starter_code": "#include <stdio.h>\n\ndouble average(const int *nums, int n) {\n    // Return the mean of the n numbers in nums.\n    return 0.0;\n}\n",
       "reference_solution": "double average(const int *nums, int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += nums[i];\n    return (double)total / n;\n}\n",
       "tests": [
         {
@@ -172,7 +172,7 @@
       "prompt_md": "Write `count_vowels(s)`. It returns how many characters of the string `s` are vowels (a, e, i, o or u, lowercase or uppercase).",
       "hint_md": "A C string ends at the character '\\0', so step through it one character at a time until you reach that end.",
       "function_name": "count_vowels",
-      "starter_code": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    // Return the number of vowels in s.\n    return 0;\n}\n",
+      "starter_code": "#include <ctype.h>\n#include <stdio.h>\n\nint count_vowels(const char *s) {\n    // Return the number of vowels in s.\n    return 0;\n}\n",
       "reference_solution": "#include <ctype.h>\n\nint count_vowels(const char *s) {\n    int count = 0;\n    for (; *s != '\\0'; s++) {\n        char c = (char)tolower((unsigned char)*s);\n        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') count++;\n    }\n    return count;\n}\n",
       "tests": [
         {
@@ -200,7 +200,7 @@
       "prompt_md": "Write `shout(s)`. It returns a new string: `s` in uppercase with one `!` added at the end. The caller frees the result.",
       "hint_md": "The new string needs room for every character of `s`, the `!` and the terminator.",
       "function_name": "shout",
-      "starter_code": "#include <ctype.h>\n#include <stdlib.h>\n#include <string.h>\n\nchar *shout(const char *s) {\n    // Return a new uppercase copy of s with \"!\" at the end.\n    return NULL;\n}\n",
+      "starter_code": "#include <ctype.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nchar *shout(const char *s) {\n    // Return a new uppercase copy of s with \"!\" at the end.\n    return NULL;\n}\n",
       "reference_solution": "#include <ctype.h>\n#include <stdlib.h>\n#include <string.h>\n\nchar *shout(const char *s) {\n    size_t n = strlen(s);\n    char *out = malloc(n + 2);\n    for (size_t i = 0; i < n; i++) out[i] = (char)toupper((unsigned char)s[i]);\n    out[n] = '!';\n    out[n + 1] = '\\0';\n    return out;\n}\n",
       "tests": [
         {

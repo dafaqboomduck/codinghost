@@ -253,10 +253,12 @@ function cHarnessSource(code, fnName, tests) {
   const harness = String.raw`
 #undef main
 #line 1 "harness"
-// Tests may use bool, true, false and NULL without the learner having included their headers.
-// These two headers define only macros and types, so they cannot clash with a learner's function.
+// Tests may use bool, true, false, NULL and INT_MAX-style limits without the learner having
+// included their headers. These define only macros and types, so they cannot clash with a
+// learner's function.
 #include <stdbool.h>
 #include <stddef.h>
+#include <limits.h>
 // Prototypes instead of #include: a header pulled in after the learner's code could clash with
 // a function they named the same. These match the libc headers, so including those is fine too.
 int snprintf(char *, unsigned long, const char *, ...);
@@ -271,8 +273,10 @@ static void ch_report(int pass, const char *shown) {
 static void ch_ll(long long a, long long e) { snprintf(ch_buf, sizeof ch_buf, "%lld", a); ch_report(a == e, ch_buf); }
 static void ch_ull(unsigned long long a, unsigned long long e) { snprintf(ch_buf, sizeof ch_buf, "%llu", a); ch_report(a == e, ch_buf); }
 static void ch_bool(_Bool a, _Bool e) { ch_report(a == e, a ? "true" : "false"); }
+// xcc's int8_t is plain char, so a char result may be a letter or a small number. Both forms go
+// out, split by \x1f; collect() shows the one that matches how expected_c is written.
 static void ch_char(char a, char e) {
-  if (a >= 32 && a < 127 && a != '\'' && a != '\\') snprintf(ch_buf, sizeof ch_buf, "'%c'", a);
+  if (a >= 32 && a < 127 && a != '\'' && a != '\\') snprintf(ch_buf, sizeof ch_buf, "'%c'\x1f%d", a, (int)a);
   else snprintf(ch_buf, sizeof ch_buf, "%d", (int)a);
   ch_report(a == e, ch_buf);
 }
@@ -303,10 +307,11 @@ static void ch_str(const char *a, const char *e) {
   float: ch_dbl, double: ch_dbl, \
   char *: ch_str, const char *: ch_str, \
   default: ch_ll)((a), (e))
-int main(int argc, char **argv) {
-  int t = 0;
-  for (const char *p = argv[1]; *p; p++) t = t * 10 + (*p - '0');
-  switch (t) {
+// ch_ names throughout: a learner function called t or argc would be shadowed by these locals.
+int main(int ch_argc, char **ch_argv) {
+  int ch_t = 0;
+  for (const char *ch_p = ch_argv[1]; *ch_p; ch_p++) ch_t = ch_t * 10 + (*ch_p - '0');
+  switch (ch_t) {
 CASES  }
   return 0;
 }
@@ -343,6 +348,38 @@ for (const [header, names] of Object.entries({
   "limits.h": "INT_MAX INT_MIN UINT_MAX LLONG_MAX LLONG_MIN CHAR_MAX",
   "stdint.h": "int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t",
 })) for (const n of names.split(" ")) C_HEADER_OF[n] = header;
+
+// Standard functions xcc's libc does not have, with what to write instead. Including the header
+// does not help for these, so the message must not suggest it.
+const C_MISSING = {
+  fmax: "pick the larger value with a > b ? a : b", fmin: "pick the smaller value with a < b ? a : b",
+  trunc: "cast to an integer type, for example (long long)x", hypot: "use sqrt(x * x + y * y)",
+  cbrt: "use pow(x, 1.0 / 3) for x >= 0", exp2: "use pow(2, x)",
+  lround: "use (long)round(x)", llround: "use (long long)round(x)",
+  sqrtf: "use sqrt", powf: "use pow", roundf: "use round", floorf: "use floor", ceilf: "use ceil",
+  abort: "use exit(1)", div: "use / and % separately",
+  strcasecmp: "compare tolower() of each character", strncasecmp: "compare tolower() of each character",
+  isblank: "test c == ' ' || c == '\\t'", clock: "timing is not available here",
+};
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+// The extra line for an error about a standard name: which header to include, or that the
+// function does not exist here. name: the identifier the error is about, or null.
+function cNameHint(name) {
+  if (!name) return "";
+  if (own(C_MISSING, name)) return "\n" + name + " is not available in this C compiler's library: " + C_MISSING[name] + ".";
+  if (own(C_HEADER_OF, name)) return "\n" + name + " is declared in <" + C_HEADER_OF[name] + ">: add #include <" + C_HEADER_OF[name] + "> at the top of your code.";
+  return "";
+}
+
+// The identifier the caret points at, from an error's source line and caret line.
+function cCaretWord(context) {
+  const [src, caret] = String(context || "").split("\n");
+  const col = caret ? caret.indexOf("^") : -1;
+  if (col < 0 || !src) return null;
+  const m = src.slice(col).match(/^[A-Za-z_]\w*/);
+  return m ? m[0] : null;
+}
 
 // Warnings for the learner's own code, as gcc-style "solution.c:3: warning: ..." lines.
 function cWarnings(stderr) {
@@ -417,19 +454,23 @@ const cRunner = (() => {
 
   // Builds the run result from the worker's messages. Kept apart from run() so the unit tests can
   // feed it messages from cWorkerMain under Node.
-  function collect(fnName, tests, messages) {
+  // codeLines: the learner's line count, to place errors that only show up after their code ends.
+  function collect(fnName, tests, messages, codeLines) {
     const res = failResult(null);
     const compiled = messages.find((m) => m.type === "compiled");
     if (!compiled) return res;
     const warnings = cWarnings(compiled.stderr);
     if (!compiled.ok) {
       const err = cCompileError(compiled.stderr);
-      if (!err) return failResult("Compile error:\n" + compiled.stderr.trim());
+      // An unclosed { ( or comment (or #if) in the learner's code only fails once the compiler reads
+      // on into the harness, so those errors belong to the end of the learner's code.
+      const unclosed = () => failResult("error: the code ends before something is closed: check for a missing } or ) or an unfinished comment or #if" +
+        (codeLines ? "\n    at line " + codeLines + " of solution.c" : ""), { error_line: codeLines || null });
+      if (!err) return /not closed|unterminated/i.test(compiled.stderr) ? unclosed() : failResult("Compile error:\n" + compiled.stderr.trim());
       if (err.from === "solution") {
         const missing = err.message.match(/^`(\w+)' undeclared/);
-        const header = missing && Object.prototype.hasOwnProperty.call(C_HEADER_OF, missing[1]) ? C_HEADER_OF[missing[1]] : null;
-        const hint = header ? "\n" + missing[1] + " is declared in <" + header + ">: add #include <" + header + "> at the top of your code." : "";
-        return failResult("error: " + err.message + "\n    at line " + err.line + " of solution.c" + (err.context ? "\n" + err.context : "") + hint, { error_line: err.line });
+        const name = missing ? missing[1] : /^unexpected token/.test(err.message) ? cCaretWord(err.context) : null;
+        return failResult("error: " + err.message + "\n    at line " + err.line + " of solution.c" + (err.context ? "\n" + err.context : "") + cNameHint(name), { error_line: err.line });
       }
       if (new RegExp("^`" + fnName + "' undeclared").test(err.message)) {
         return failResult("error: define a function named '" + fnName + "'");
@@ -441,7 +482,7 @@ const cRunner = (() => {
           "\n    The test calls " + fnName + "(" + (t ? t.args_c : "") + ") and compares the result with " + (t ? t.expected_c : "?") +
           ".\n    Keep the parameters and the return type from the starter code.");
       }
-      return failResult("Runner error: " + err.message);
+      return unclosed();
     }
     let stdout = "", stderr = warnings.length ? warnings.join("\n") + "\n" : "";
     for (const m of messages.filter((x) => x.type === "test")) {
@@ -451,7 +492,8 @@ const cRunner = (() => {
       stderr += m.stderr;
       if (m.result) {
         item.status = m.result[0] === "P" ? "pass" : "fail";
-        item.actual = m.result.slice(1);
+        const [asChar, asNumber] = m.result.slice(1).split("\x1f");
+        item.actual = asNumber !== undefined && !/^\s*'/.test(t.expected_c) ? asNumber : asChar;
       } else {
         item.status = "error";
         item.message = m.trap || (m.code !== 0 && m.code !== null ? "The program exited with code " + m.code + " before " + fnName + " returned" : "No result: " + fnName + " did not return");
@@ -485,7 +527,7 @@ const cRunner = (() => {
           worker = null;
           stage = "idle";
           // Results of tests that finished stay, whatever stopped the run.
-          const res = Object.assign(collect(fn, tests, messages), extra || {});
+          const res = Object.assign(collect(fn, tests, messages, code.replace(/\n$/, "").split("\n").length), extra || {});
           res.ms = performance.now() - t0;
           logEnd(id, res);
           resolve(res);

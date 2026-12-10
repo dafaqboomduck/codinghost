@@ -31,7 +31,7 @@ async function run(code, fn, tests) {
   const messages = [];
   const { source } = cHarnessSource(code, fn, tests);
   await cWorkerMain({ ccModule, sysroot, source, testCount: tests.length }, (m) => messages.push(m), cWasi, cTrapMessage, C_RESULT_FD);
-  return cRunner.collect(fn, tests, messages);
+  return cRunner.collect(fn, tests, messages, code.replace(/\n$/, "").split("\n").length);
 }
 
 const add = [
@@ -186,4 +186,56 @@ test("calling printf without its #include says which header to add", async () =>
   assert.equal(r.error_line, 2);
   assert.match(r.error, /`printf' undeclared/);
   assert.match(r.error, /add #include <stdio\.h> at the top of your code\.$/);
+});
+
+test("a missing closing brace points at the end of the learner's code, not the harness", async () => {
+  const r = await run("int add(int a, int b) {\n    return a + b;\n", "add", add);
+  assert.match(r.error, /^error: the code ends before something is closed/);
+  assert.equal(r.error_line, 2);
+  const hashIf = await run("#if 1\nint add(int a, int b) { return a + b; }\n", "add", add);
+  assert.match(hashIf.error, /ends before something is closed/);
+});
+
+test("standard functions xcc lacks say so, instead of suggesting the header", async () => {
+  const r = await run("#include <math.h>\ndouble big(double a, double b) { return fmax(a, b); }", "big", [{ args_c: "1.0, 2.0", expected_c: "2.0" }]);
+  assert.match(r.error, /fmax is not available in this C compiler's library: pick the larger value/);
+  assert.doesNotMatch(r.error, /add #include/);
+});
+
+test("a type name used without its header gets the include hint too", async () => {
+  const r = await run("bool pos(int a) { return a > 0; }", "pos", [{ args_c: "1", expected_c: "true" }]);
+  assert.match(r.error, /bool is declared in <stdbool\.h>/);
+});
+
+test("(char[]){\"...\"} arguments are writable, full-size strings", async () => {
+  const code = "char *rev(char *s) {\n    int n = 0;\n    while (s[n]) n++;\n    for (int i = 0; i < n / 2; i++) { char c = s[i]; s[i] = s[n - 1 - i]; s[n - 1 - i] = c; }\n    return s;\n}\n";
+  const r = await run(code, "rev", [{ args_c: '(char[]){"hello"}', expected_c: '"olleh"' }, { args_c: '(char[]){"a"}', expected_c: '"a"' }]);
+  assert.equal(r.error, null);
+  assert.deepEqual(r.results.map((x) => x.status), ["pass", "pass"]);
+});
+
+test("printf handles the h and hh length modifiers", async () => {
+  const r = await run('#include <stdio.h>\nint f(void) { short s = -5; char c = 7; printf("%hd %hhd %s %d %hhu", s, c, "ok", 42, 300); return 0; }', "f", [{ args_c: "", expected_c: "0" }]);
+  assert.equal(r.stdout, "-5 7 ok 42 44");
+});
+
+test("limits.h constants work in tests without the learner including it", async () => {
+  const r = await run("unsigned int wrap(unsigned int x) { return x - 1; }", "wrap", [{ args_c: "0", expected_c: "UINT_MAX" }]);
+  assert.equal(r.error, null);
+  assert.equal(r.results[0].status, "pass");
+});
+
+test("function names t, argc and argv do not clash with the harness", async () => {
+  for (const name of ["t", "argc", "argv", "p"]) {
+    const r = await run("int " + name + "(int x) { return x + 1; }", name, [{ args_c: "1", expected_c: "2" }]);
+    assert.equal(r.error, null, name + ": " + r.error);
+  }
+});
+
+test("char results show as a letter or a number, matching how expected_c is written", async () => {
+  const code = "#include <stdint.h>\nint8_t inc8(int8_t x) { return x + 1; }\nchar next(char c) { return c + 1; }\n";
+  const n = await run(code, "inc8", [{ args_c: "64", expected_c: "66" }]);
+  assert.equal(n.results[0].actual, "65");
+  const c = await run(code, "next", [{ args_c: "'a'", expected_c: "'c'" }]);
+  assert.equal(c.results[0].actual, "'b'");
 });

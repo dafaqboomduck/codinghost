@@ -451,6 +451,86 @@ try {
     assert.equal(await page.isVisible("#py-chip"), false);
   });
 
+  await step("C: a library topic is refused without a plan", async () => {
+    await page.click(".new-plan-btn");
+    await page.selectOption("#language", "c");
+    assert.match(await page.getAttribute("#topic", "placeholder"), /\bC\b/);
+    await page.fill("#topic", "ncurses menus");
+    await page.click("text=Generate plan");
+    await page.locator(".notice.bad", { hasText: "ncurses is not available here" }).waitFor({ timeout: 10000 });
+    assert.match(await page.locator(".notice.bad").innerText(), /standard C topic/);
+    await page.click("text=Back to plans");
+  });
+
+  await step("C: generate plan; broken ex3 is repaired, all 4 kept", async () => {
+    await page.click(".new-plan-btn");
+    await page.selectOption("#language", "c");
+    await page.fill("#topic", "C arrays and strings");
+    await page.click("text=Generate plan");
+    await page.locator(".lesson-view h2", { hasText: "Arrays and their length" }).waitFor({ timeout: 30000 });
+    assert.equal(await page.locator(".strip .step:not(.lesson)").count(), 4);
+    assert.equal(await page.locator(".strip .step.lesson").count(), 2);
+    await page.locator("#py-chip", { hasText: "C ready" }).waitFor({ timeout: 30000 });
+    assert.match(await page.getAttribute("#py-chip", "title"), /xcc/);
+    await page.click(".lesson-view .toc-page >> nth=-1");
+    await page.click("text=Try it yourself");
+    assert.equal(await page.locator(".doctest").innerText(), "> sum_array((int[]){1, 2, 3}, 3)\n6\n> sum_array((int[]){5}, 1)\n5");
+    assert.equal(await page.locator(".editor-head span").first().innerText(), "solution.c");
+  });
+
+  await step("C: starter code fails, a correct submit passes and printf output is shown", async () => {
+    await page.click("button:has-text('Run')");
+    await page.locator(".out-summary", { hasText: "2 failed" }).waitFor();
+    assert.match(await page.locator(".test.fail .detail").first().innerText(), /got 0/);
+    await setCode('#include <stdio.h>\n\nint sum_array(const int *nums, int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += nums[i];\n    printf("n=%d\\n", n);\n    return total;\n}\n');
+    await page.click("button:has-text('Submit')");
+    await page.locator(".chip", { hasText: "Passed" }).waitFor();
+    await page.click(".out-tab:has-text('Output')");
+    assert.match(await page.locator(".out .term").first().innerText(), /^n=3\nn=1\n/);
+  });
+
+  await step("C: compile errors name the line; crashes are per-test errors", async () => {
+    await page.click("text=Next exercise");
+    await setCode("double average(const int *nums, int n) {\n    int total = 0\n    return total;\n}\n");
+    await page.click("button:has-text('Run')");
+    await page.locator(".term.err", { hasText: "expected" }).waitFor();
+    assert.match(await page.locator(".term.err").innerText(), /line 3 of solution\.c/);
+    assert.equal(await page.locator(".cm-errline").count(), 1);
+    // Division by zero, not an out-of-bounds read: Playwright's Chromium (130 and 153) crashed the
+    // whole renderer on any wasm out-of-bounds trap on the dev machine, even for a hand-written module.
+    // Node and Firefox trap it normally, and tests/c-harness.test.mjs covers that message.
+    await setCode("double average(const int *nums, int n) {\n    return nums[0] / (n - n);\n}\n");
+    await page.click("button:has-text('Run')");
+    await page.locator(".test.error .detail", { hasText: "integer division by zero" }).first().waitFor();
+  });
+
+  await step("C: infinite loop times out after 5 s and the next run works", async () => {
+    await setCode("double average(const int *nums, int n) {\n    while (n) {}\n    return 0;\n}\n");
+    const t0 = Date.now();
+    await page.click("button:has-text('Run')");
+    await page.locator(".chip", { hasText: "Timed out" }).waitFor({ timeout: 15000 });
+    const took = Date.now() - t0;
+    assert.ok(took >= 4500 && took < 9000, "timeout took " + took + " ms");
+    await setCode("double average(const int *nums, int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += nums[i];\n    return (double)total / n;\n}\n");
+    await page.click("button:has-text('Run')");
+    await page.locator(".chip", { hasText: "Looks good" }).waitFor();
+  });
+
+  await step("C: the plan list names the language, and reload resumes", async () => {
+    await page.waitForTimeout(2500); // let the debounced save land
+    await page.reload();
+    await page.locator(".plan-item", { hasText: "C arrays and strings" }).locator(".lang", { hasText: /^C$/ }).waitFor();
+    await page.locator(".plan-item", { hasText: "C arrays and strings" }).locator("button.t").click();
+    await page.locator('.strip [aria-current="step"][aria-label^="Exercise 2,"]').waitFor();
+    assert.match(await getCode(), /\(double\)total/);
+    // After a reload the C runner loads again on its own, so Run works without visiting the form.
+    await page.locator("#py-chip", { hasText: "C ready" }).waitFor({ timeout: 30000 });
+    await page.click("button:has-text('Run')");
+    await page.locator(".chip", { hasText: "Looks good" }).waitFor();
+    await page.click("#brand");
+    await page.getByText("Your plans").waitFor();
+  });
+
   await step("phone width has no horizontal scroll", async () => {
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
     const p = await phone.newPage();
@@ -504,6 +584,20 @@ try {
     // No plans yet, so the box is already open.
     assert.equal(await p.inputValue("#language"), "javascript");
     assert.equal(await p.isVisible("#py-chip"), false);
+    await down.close();
+  });
+
+  await step("when the C compiler cannot load, C plans cannot be generated but others can", async () => {
+    const down = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await down.route("**/c/**", (r) => r.abort());
+    const p = await down.newPage();
+    p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+    await p.goto(base);
+    await p.locator("#language option[value=c][disabled]").waitFor({ state: "attached", timeout: 30000 });
+    assert.equal(await p.locator("#language option[value=python][disabled]").count(), 0);
+    await p.evaluate(() => { const s = document.getElementById("language"); s.value = "c"; s.dispatchEvent(new Event("change")); });
+    await p.locator("#lang-down", { hasText: "C could not load" }).waitFor();
+    assert.equal(await p.isEnabled("text=Generate plan"), false);
     await down.close();
   });
 

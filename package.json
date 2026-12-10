@@ -1,7 +1,7 @@
 {
   "name": "codinghost",
   "private": true,
-  "description": "Interactive Python coding tutor that runs as a claude.ai artifact.",
+  "description": "Interactive Python, JavaScript and C coding tutor that runs as a claude.ai artifact.",
   "scripts": {
     "dev": "npm run serve",
     "build": "python3 build.py",

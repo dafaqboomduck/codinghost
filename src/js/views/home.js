@@ -106,7 +106,10 @@ function renderNewPlanForm() {
     h("div", { class: "composer-head" }, h("h2", { text: "New plan" }), closable ? xBtn : null),
     topic,
     h("div", { class: "cells" }, language, level, count),
-    h("button", { class: "btn wide", id: "gen-submit", type: "submit", disabled: !canGenerate || !S.caps, text: "Generate plan" }),
+    h("div", { class: "gen-actions" },
+      h("button", { class: "btn wide", id: "gen-submit", type: "submit", disabled: !canGenerate || !S.caps, text: "Generate plan" }),
+      h("button", { class: "btn secondary wide", id: "gen-pick", type: "button", disabled: !canGenerate || !S.caps, title: "Claude picks a topic you have not practiced in this language", onclick: () => submit(true), text: "Pick a topic for me" }),
+    ),
     note,
     !canGenerate && S.caps ? h("div", { class: "notice warn", text: "Claude access is off for this page, so new plans cannot be written. You can still continue your saved plans." }) : null,
     h("div", { class: "notice bad", id: "lang-down", hidden: true }),
@@ -119,15 +122,16 @@ function renderNewPlanForm() {
     updateLanguageGate();
   });
   form.addEventListener("keydown", (e) => { if (e.key === "Escape" && closable) close(); });
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
+  // pick: ignore the topic box and let Claude choose a topic the learner has not practiced.
+  const submit = (pick) => {
     const t = topic.value.trim();
-    if (!t) { topic.focus(); return; }
+    if (!t && !pick) { topic.focus(); return; }
     if (langDown(LANGS[langSel.value])) return;
     S.draft = null;
     S.composer = false;
-    startGeneration(t, form.querySelector("#level").value, Number(form.querySelector("#count").value), langSel.value);
-  });
+    startGeneration(pick ? null : t, form.querySelector("#level").value, Number(form.querySelector("#count").value), langSel.value);
+  };
+  form.addEventListener("submit", (e) => { e.preventDefault(); submit(false); });
   queueMicrotask(updateLanguageGate);
   return form;
 }
@@ -142,6 +146,7 @@ function updateLanguageGate() {
   const L = LANGS[select.value];
   const down = langDown(L);
   document.getElementById("gen-submit").disabled = !ai.available || !S.caps || down;
+  document.getElementById("gen-pick").disabled = !ai.available || !S.caps || down;
   const note = document.getElementById("lang-down");
   note.hidden = !down;
   note.textContent = down ? L.label + " could not load in this browser, so plans in " + L.label + " cannot be written. " + (Object.values(LANGS).some((o) => !langDown(o)) ? "Pick another language, or reload the page to try again." : "Reload the page to try again.") : "";

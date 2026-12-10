@@ -105,11 +105,28 @@ ${t.literals}
 - Examples solve DIFFERENT problems than the exercises, so the learner must adapt them, not copy them. Never use an exercise's function name or any line of its solution.
 - Order "exercises" lesson by lesson. Each exercise's "lesson_id" is the lesson it practices. Give each lesson 1 or 2 exercises, easiest first.`;
 
-  function planPrompt(lang, topic, level, count) {
+  // Broad areas for a picked topic. The app shuffles them so Claude does not land on the same favorite every time.
+  const AREAS = {
+    python: ["strings", "lists", "dictionaries", "sets", "tuples and unpacking", "loops", "conditionals", "functions", "recursion", "comprehensions", "sorting", "searching", "string formatting", "regular expressions", "dates and times", "math and number puzzles", "itertools", "collections", "error handling", "generators", "text parsing", "csv and json data", "simple algorithms", "grids and 2D lists", "classes used by a function", "bit manipulation", "statistics", "matrices"],
+    javascript: ["strings", "arrays", "objects", "Map and Set", "loops", "conditionals", "functions", "closures", "recursion", "array methods", "sorting", "searching", "template literals", "regular expressions", "dates", "math and number puzzles", "destructuring", "spread and rest", "error handling", "generators", "text parsing", "JSON data", "simple algorithms", "grids and 2D arrays", "higher-order functions", "bit manipulation", "statistics", "matrices"],
+  };
+
+  // When topic is null, Claude picks one the learner has not practiced, avoiding the topics in `practiced`.
+  function topicSection(lang, topic, practiced) {
+    if (topic) return `Topic: ${topic}`;
+    const areas = AREAS[lang.id].slice().sort(() => Math.random() - 0.5).slice(0, 8);
+    return `Topic: pick one yourself. The learner asked you to choose a topic for them.
+Choose a specific, well-scoped topic that suits the level below. It must teach something the learner has not practiced yet, so it must not repeat or largely overlap any of these earlier topics:
+${practiced.length ? practiced.map((p) => "- " + p).join("\n") : "- (none yet)"}
+Look for it in these areas, in this order, and take the first area that still has something new: ${areas.join(", ")}.
+Put the chosen topic, as a short title, in "topic".`;
+  }
+
+  function planPrompt(lang, topic, level, count, practiced) {
     const t = textOf(lang);
     return `You write short ${t.course} practice courses for an in-browser coding tutor.
 
-Topic: ${topic}
+${topicSection(lang, topic, practiced || [])}
 Learner level: ${level}
 Number of exercises: ${count}
 
@@ -237,10 +254,12 @@ ${exercise.reference_solution}
   return {
     init(s) { sample = s; },
     get available() { return !!sample; },
-    async generatePlan(lang, topic, level, count, opts) {
-      const prompt = planPrompt(lang, topic, level, count);
+    /** topic: the learner's topic, or null to let Claude pick one not in practiced (a list of earlier topics). */
+    async generatePlan(lang, topic, level, count, opts, practiced) {
+      const prompt = planPrompt(lang, topic, level, count, practiced);
       await checkSize(prompt);
-      return sample.json(prompt, Object.assign({ modelTier: "complex" }, opts));
+      // A cached reply would hand back the same picked topic on a retry.
+      return sample.json(prompt, Object.assign({ modelTier: "complex" }, topic ? {} : { cache: false }, opts));
     },
     async repairExercise(lang, ex, problem, level, opts) {
       const prompt = repairPrompt(lang, ex, problem, level);

@@ -72,6 +72,11 @@ function devCaps() {
     if (/^Topic: .*numpy/im.test(String(input))) return { unsupported_package: "numpy", suggestion: "lists of numbers with the statistics module" };
     if (/^Topic: .*react/im.test(String(input))) return { unsupported_package: "React", suggestion: "building HTML strings from arrays of objects" };
     if (opts.onText) opts.onText({ text: JSON.stringify(plan), delta: "" });
+    // Picked-topic prompts are kept so the e2e test can check which earlier topics were sent.
+    if (String(input).includes("Topic: pick one yourself")) {
+      window.__devPickPrompt = String(input);
+      return Object.assign(JSON.parse(JSON.stringify(plan)), { topic: "Dev picked topic" });
+    }
     return JSON.parse(JSON.stringify(plan));
   };
   sample.limits = async () => ({ maxPromptBytes: 100000 });

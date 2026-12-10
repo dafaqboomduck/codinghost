@@ -363,6 +363,19 @@ try {
     await page.locator(".task h2", { hasText: "Flat" }).waitFor();
   });
 
+  await step("Pick a topic for me: Claude gets this language's earlier topics and names the plan", async () => {
+    await page.click("#brand");
+    await page.click(".new-plan-btn");
+    await page.selectOption("#language", "python");
+    await page.click("#gen-pick");
+    await page.locator(".lesson-view h2", { hasText: "Reading a list" }).waitFor({ timeout: 60000 });
+    const prompt = await page.evaluate(() => window.__devPickPrompt);
+    assert.match(prompt, /^- Flat plan$/m);
+    assert.match(prompt, /^- Old plan$/m);
+    await page.click("#brand");
+    await page.locator(".plan-item .t", { hasText: "Dev picked topic" }).waitFor();
+  });
+
   await step("JavaScript: a library topic is refused without a plan", async () => {
     await page.click("#brand");
     await page.click(".new-plan-btn");

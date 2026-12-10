@@ -1,11 +1,15 @@
+/** topic: the learner's topic, or null to have Claude pick one they have not practiced in this language. */
 async function startGeneration(topic, level, count, language) {
   const lang = LANGS[language] || LANGS.python;
-  dbg.log("view", { view: "generating", topic, level, count, language: lang.id });
+  const pick = !topic;
+  // Archived plans count too: the learner did practice them.
+  const practiced = pick ? (S.plans || []).filter((x) => langOf(x.plan).id === lang.id).map((x) => x.plan.topic).slice(0, 80) : null;
+  dbg.log("view", { view: "generating", topic, pick, level, count, language: lang.id });
   renderRuntimeChip(false);
   const controller = new AbortController();
   let phase = "ai";
-  S.gen = { topic, level, count, language: lang.id, controller, steps: [{ label: "Claude writes " + count + " exercises", sub: "Waiting for Claude", state: "active" }], error: null };
-  setCrumb("New plan: " + topic);
+  S.gen = { topic: topic || "Claude picks a topic", pick, level, count, language: lang.id, controller, steps: [{ label: (pick ? "Claude picks a new topic and writes " : "Claude writes ") + count + " exercises", sub: "Waiting for Claude", state: "active" }], error: null };
+  setCrumb(pick ? "New plan" : "New plan: " + topic);
   renderGenerating();
   try {
     // Without a working runtime no exercise can be checked, so do not spend a Claude call on the plan.
@@ -18,8 +22,12 @@ async function startGeneration(topic, level, count, language) {
         S.gen.steps[0].sub = "Writing… " + chars.toLocaleString() + " characters so far";
         renderGenerating();
       },
-    });
+    }, practiced);
     if (S.gen.controller !== controller) return;
+    if (pick && raw && raw.topic) {
+      S.gen.topic = String(raw.topic).slice(0, 200);
+      setCrumb("New plan: " + S.gen.topic);
+    }
     if (raw && raw.not_a_topic) throw notATopicError();
     if (raw && raw.unsupported_package) throw unsupportedPackageError(lang, raw);
     const n = raw && Array.isArray(raw.exercises) ? raw.exercises.length : 0;
@@ -37,7 +45,7 @@ async function startGeneration(topic, level, count, language) {
     }
     const plan = {
       id: newId("p"),
-      topic: String(raw.topic || topic).slice(0, 200),
+      topic: String(raw.topic || topic || "Practice").slice(0, 200),
       level,
       language: lang.id,
       summary: String(raw.summary || ""),
@@ -87,7 +95,7 @@ function renderGenerating() {
           h("div", { class: "notice bad", text: g.error }),
           h("div", { class: "row" },
             // Retrying the same topic would only be refused again.
-            g.unsupported ? null : h("button", { class: "btn", type: "button", onclick: () => startGeneration(g.topic, g.level, g.count, g.language), disabled: !ai.available || langDown(LANGS[g.language]), text: "Try again" }),
+            g.unsupported ? null : h("button", { class: "btn", type: "button", onclick: () => startGeneration(g.pick ? null : g.topic, g.level, g.count, g.language), disabled: !ai.available || langDown(LANGS[g.language]), text: "Try again" }),
             g.unsupported === "not_a_topic" ? h("button", { class: "btn", type: "button", onclick: () => editPrompt(g), text: "Edit prompt" }) : null,
             h("button", { class: "btn secondary", type: "button", onclick: () => goHome(), text: "Back to plans" }),
           ))
@@ -110,6 +118,6 @@ function notATopicError() {
 
 // goHome clears S.gen, so the form values travel through S.draft instead.
 function editPrompt(g) {
-  S.draft = { topic: g.topic, level: g.level, count: g.count, language: g.language };
+  S.draft = { topic: g.pick ? "" : g.topic, level: g.level, count: g.count, language: g.language };
   goHome();
 }

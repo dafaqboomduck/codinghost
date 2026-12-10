@@ -55,7 +55,7 @@ A general topic such as "data processing" or "text parsing" is fine: write it wi
       pageTool: "strlen()",
       example: `char name[] = \\"Ada\\";\\nprintf(\\"%zu\\\\n\\", strlen(name));  // 3`,
       fnName: "snake_case_name",
-      starter: `#include <stdbool.h>\\n\\nint snake_case_name(int a, int b) {\\n    // One-line description of what it returns.\\n    return 0;\\n}\\n`,
+      starter: `#include <stdbool.h>\\n#include <stdio.h>\\n\\nint snake_case_name(int a, int b) {\\n    // One-line description of what it returns.\\n    return 0;\\n}\\n`,
       solution: `#include <stdbool.h>\\n\\nint snake_case_name(int a, int b) {\\n    return a + b;\\n}\\n`,
       test: `"args_c": "2, 3", "expected_c": "5"`,
       runtime: "The learner's code is compiled in the browser by a small C11 compiler that targets WebAssembly. int and long are 32 bits; long long is 64 bits. Only these standard headers exist: stdio.h, stdlib.h, string.h, ctype.h, math.h, stdbool.h, stdint.h, inttypes.h, limits.h, float.h, stddef.h, stdarg.h, assert.h, errno.h, time.h. There are no POSIX or operating-system APIs, no threads, no files, no network, and stdin is empty.",
@@ -66,7 +66,7 @@ A general topic such as "text parsing" or "memory management" is fine: write it 
 - No main(), no scanf() or other input, no printing required, no files. Only the standard headers listed above.
 - A function that returns a new string returns memory from malloc (the learner need not free it in the tests) or a static buffer.
 - If a parameter is a struct, "starter_code" defines the struct type above the function, and "reference_solution" defines it the same way.
-- "starter_code" is the #include lines the task needs (stdbool.h for bool, string.h, stdlib.h and so on), then the function with its parameters, a one-line comment that says what it returns, and a placeholder return of the right type (0, false, '\\\\0' or NULL), so it compiles as it is.`,
+- "starter_code" is the #include lines the task needs (stdbool.h for bool, string.h, stdlib.h and so on) plus always #include <stdio.h> so the learner can printf while debugging, then the function with its parameters, a one-line comment that says what it returns, and a placeholder return of the right type (0, false, '\\\\0' or NULL), so it compiles as it is.`,
       literals: `- "args_c" is the argument list exactly as it goes between the parentheses of the call, for example "2, 3" or "\\"hello\\"", and "" when the function takes no arguments. An array argument is a compound literal followed by its length, for example "(int[]){3, 1, 2}, 3". A string the function writes into must be a writable array, for example "(char[]){\\"hello\\"}". A struct argument is a compound literal, for example "(struct point){1, 2}" or "&(struct point){1, 2}".
 - "expected_c" is a C constant of the return value: an integer, true or false, a character literal such as 'a', a string literal such as "abc", or NULL. Never a variable, a function call or an array. Strings are compared with strcmp; doubles with a 1e-9 tolerance.
 - Avoid double results unless the task says how to round them. Avoid results that depend on undefined behavior, uninitialized memory or the size of a pointer.`,

@@ -180,3 +180,10 @@ test("sample C plan: reference solutions pass, repairs pass, starter code fails"
     assert.ok(r.error === null && r.results.every((x) => x.status === "pass"), "repair " + ex.id + ": " + JSON.stringify(r));
   }
 });
+
+test("calling printf without its #include says which header to add", async () => {
+  const r = await run('int add(int a, int b) {\n    printf("%d", a);\n    return a + b;\n}\n', "add", add);
+  assert.equal(r.error_line, 2);
+  assert.match(r.error, /`printf' undeclared/);
+  assert.match(r.error, /add #include <stdio\.h> at the top of your code\.$/);
+});

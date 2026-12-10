@@ -6,6 +6,7 @@
     "dev": "npm run serve",
     "build": "python3 build.py",
     "vendor": "./scripts/vendor-pyodide.sh",
+    "vendor:c": "./scripts/vendor-xcc.sh",
     "test": "node --test tests/",
     "pree2e": "python3 build.py",
     "e2e": "node tests/e2e.mjs",

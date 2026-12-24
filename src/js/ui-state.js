@@ -21,7 +21,8 @@ const S = {
   chip: false,         // runtime chip on screen: lesson and exercise views only
   draft: null,         // {topic, level, count, language} to prefill the new-plan form once
   menu: null,          // plan id whose "⋯" menu is open on home
-  undo: null,          // {id, topic} of the plan just archived, for the Undo notice
+  undo: null,          // {id, name} of the plan just archived, for the Undo notice
+  rename: null,        // {id, value} while a plan's name is being edited on home
   composer: false,     // new-plan box opened on home
   showArchived: false, // Archived tab selected on home
 };

@@ -71,6 +71,22 @@ const store = (() => {
       await write(path, plan);
       return plan;
     },
+    /**
+     * Give a plan the learner's own name, or take it away.
+     * id: the plan id. name: the new name; blank, or the same as the topic, removes it.
+     * Returns the saved plan, or null when the plan no longer exists.
+     */
+    async renamePlan(id, name) {
+      const path = base + "/plans/" + id;
+      const plan = plain(await db.doc(path).get());
+      if (!plan) return null;
+      // Kept apart from topic: Claude reads topic when writing lessons and when picking unpracticed topics.
+      const clean = String(name || "").replace(/\s+/g, " ").trim().slice(0, PLAN_NAME_MAX).trim();
+      if (clean && clean !== plan.topic) plan.name = clean;
+      else delete plan.name;
+      await write(path, plan);
+      return plan;
+    },
     // Progress goes first: a plan whose progress delete failed would show up again as unstarted.
     async deletePlan(id) {
       await db.doc(base + "/progress/" + id).delete();
@@ -78,6 +94,11 @@ const store = (() => {
     },
   };
 })();
+
+const PLAN_NAME_MAX = 80;
+
+// What the learner sees a plan called.
+const planName = (plan) => plan.name || plan.topic;
 
 const isArchived = (plan) => !!(plan && plan.archived_at);
 

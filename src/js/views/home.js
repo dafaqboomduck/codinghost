@@ -6,6 +6,7 @@ async function goHome() {
   S.gen = null;
   S.confirm = null;
   S.menu = null;
+  S.rename = null;
   S.undo = null;
   S.composer = false;
   S.lesson = null;
@@ -163,14 +164,14 @@ function renderPlanList() {
   if (!archived.length) S.showArchived = false;
   if (S.undo) {
     panel.append(h("div", { class: "notice row undo", role: "status" },
-      h("span", { text: "Archived “" + S.undo.topic + "”." }),
+      h("span", { text: "Archived “" + S.undo.name + "”." }),
       h("span", { class: "spacer" }),
       h("button", { class: "linkish", type: "button", onclick: () => setArchived(S.undo.id, false), text: "Undo" }),
     ));
   }
   if (archived.length) {
     const tab = (on, text, archivedTab) => h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : ""), "aria-selected": String(on),
-      onclick: () => { S.showArchived = archivedTab; S.menu = null; S.confirm = null; renderHome(); }, text });
+      onclick: () => { S.showArchived = archivedTab; S.menu = null; S.confirm = null; S.rename = null; renderHome(); }, text });
     panel.append(h("div", { class: "plan-tabs", role: "tablist", "aria-label": "Plan list" },
       tab(!S.showArchived, "Active " + active.length, false),
       tab(S.showArchived, "Archived " + archived.length, true),
@@ -190,19 +191,22 @@ function planRow({ plan, progress }) {
   const archived = isArchived(plan);
   const when = archived ? plan.archived_at : (progress && progress.updated_at) || plan.created_at;
   const action = done === total ? "Review" : done ? "Continue" : "Start";
+  const name = planName(plan);
+  const renaming = S.rename && S.rename.id === plan.id;
   // Right-click, long-press and the Menu key open the row's own menu in place of the browser's.
-  const oncontextmenu = (e) => { e.preventDefault(); S.menu = plan.id; renderHome(); };
+  // Not while renaming: the text box needs the browser's menu for paste.
+  const oncontextmenu = renaming ? null : (e) => { e.preventDefault(); S.menu = plan.id; S.rename = null; renderHome(); };
   return h("div", { class: "plan-item" + (archived ? " is-archived" : ""), oncontextmenu },
     // The title button stretches over the whole row (CSS ::after), so the row opens the plan and the ⋯ menu sits above it.
-    h("button", { class: "t", type: "button", title: action + " " + plan.topic, onclick: () => openPlan(plan, progress), text: plan.topic }),
-    h("span", { class: "m" },
+    renaming ? renameForm(plan) : h("button", { class: "t", type: "button", title: action + " " + name, onclick: () => openPlan(plan, progress), text: name }),
+    renaming ? null : h("span", { class: "m" },
       isLegacy(plan) ? h("span", { class: "chip plain warn", title: "Made before lessons. Generate a new plan to get them.", text: "legacy" }) : null,
       h("span", { class: "tabnum", text: done + "/" + total }),
       " · ",
       h("span", { class: "lang", text: langOf(plan).label }),
       when ? h("span", { class: "when", text: " · " + (archived ? "archived " : "") + new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "short" }) }) : null,
     ),
-    planMenu(plan, archived),
+    renaming ? null : planMenu(plan, archived),
     h("div", { class: "bar", "aria-hidden": "true" }, h("i", { style: "width: " + pct + "%" })),
     S.confirm === "delete:" + plan.id ? h("div", { class: "confirm" },
       h("span", { text: "Delete this plan and its progress? This cannot be undone." }),
@@ -213,11 +217,61 @@ function planRow({ plan, progress }) {
   );
 }
 
+function renameForm(plan) {
+  // The draft lives in S, so a re-render of the list keeps what was typed.
+  const input = h("input", { type: "text", maxlength: String(PLAN_NAME_MAX), value: S.rename.value, placeholder: plan.topic, "aria-label": "Plan name", autocomplete: "off",
+    oninput: () => { S.rename.value = input.value; } });
+  return h("form", { class: "rename", onsubmit: (e) => { e.preventDefault(); renamePlan(plan.id, S.rename.value); },
+    onkeydown: (e) => { if (e.key === "Escape") closeRename(); } },
+    input,
+    h("button", { class: "btn", type: "submit", text: "Save" }),
+    h("button", { class: "btn secondary", type: "button", onclick: closeRename, text: "Cancel" }),
+  );
+}
+
+function startRename(plan) {
+  S.confirm = null;
+  S.rename = { id: plan.id, value: planName(plan) };
+  renderHome();
+  const input = document.querySelector(".rename input");
+  input.focus();
+  input.select();
+}
+
+// Focus goes back to the row's "⋯" button, where the rename started.
+function focusMenuButton(id) {
+  const btn = document.querySelector('.menu-wrap > button[data-plan="' + CSS.escape(id) + '"]');
+  if (btn) btn.focus();
+}
+
+function closeRename() {
+  const { id } = S.rename;
+  S.rename = null;
+  renderHome();
+  focusMenuButton(id);
+}
+
+async function renamePlan(id, name) {
+  S.rename = null;
+  dbg.log("rename_plan", { plan: id });
+  try {
+    const saved = await store.renamePlan(id, name);
+    if (!saved) S.plans = S.plans.filter((x) => x.plan.id !== id);
+    else S.plans = S.plans.map((x) => (x.plan.id === id ? { plan: saved, progress: x.progress } : x));
+    if (saved && S.undo && S.undo.id === id) S.undo.name = planName(saved);
+  } catch (e) {
+    toast("Could not rename the plan. " + dbErrorMessage(e));
+  }
+  if (!S.plan && !S.gen) { renderHome(); focusMenuButton(id); }
+}
+
 function planMenu(plan, archived) {
   const open = S.menu === plan.id;
-  const label = "More actions for " + plan.topic;
+  const label = "More actions for " + planName(plan);
   const toggle = h("button", { class: "btn ghost icon-btn", type: "button", "aria-label": label, title: label, "aria-haspopup": "menu", "aria-expanded": String(open), "data-plan": plan.id,
-    onclick: (e) => { e.stopPropagation(); S.menu = open ? null : plan.id; renderHome(); } });
+    onclick: (e) => { e.stopPropagation();
+      // Read S.menu at click time: a right-click elsewhere removes the menu without rebuilding this button.
+      S.menu = S.menu === plan.id ? null : plan.id; S.rename = null; renderHome(); } });
   toggle.innerHTML = ICONS.dots;
   const item = (icon, text, onclick, cls) => {
     const btn = h("button", { class: cls || "", type: "button", role: "menuitem", onclick: () => { S.menu = null; onclick(); } });
@@ -226,6 +280,7 @@ function planMenu(plan, archived) {
     return btn;
   };
   const menu = open ? h("div", { class: "menu", role: "menu" },
+    item(ICONS.pencil, "Rename…", () => startRename(plan)),
     archived ? item(ICONS.restore, "Restore", () => setArchived(plan.id, false)) : item(ICONS.box, "Archive", () => setArchived(plan.id, true)),
     item(ICONS.trash, "Delete…", () => { S.confirm = "delete:" + plan.id; renderHome(); }, "bad"),
   ) : null;
@@ -254,7 +309,7 @@ function closeMenu(e) {
   }
   renderHome();
   // Escape hands focus back to the toggle, which renderHome just rebuilt.
-  if (e.type === "keydown") { const btn = document.querySelector('.menu-wrap > button[data-plan="' + CSS.escape(id) + '"]'); if (btn) btn.focus(); }
+  if (e.type === "keydown") focusMenuButton(id);
 }
 document.addEventListener("click", closeMenu);
 document.addEventListener("keydown", closeMenu);
@@ -267,7 +322,7 @@ async function setArchived(id, archived) {
     const saved = await store.setArchived(id, archived);
     if (!saved) S.plans = S.plans.filter((x) => x.plan.id !== id);
     else S.plans = S.plans.map((x) => (x.plan.id === id ? { plan: saved, progress: x.progress } : x));
-    S.undo = archived && saved ? { id, topic: saved.topic } : null;
+    S.undo = archived && saved ? { id, name: planName(saved) } : null;
   } catch (e) {
     toast("Could not " + (archived ? "archive" : "restore") + " the plan. " + dbErrorMessage(e));
   }
@@ -290,6 +345,7 @@ async function deletePlan(id) {
 // h() builds HTML elements only, so the SVG icons go in as markup. The strings are constant, never user text.
 const svgIcon = (paths) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + "</svg>";
 const ICONS = {
+  pencil: svgIcon('<path d="M17 3l4 4L8 20H4v-4z"/><path d="M14 6l4 4"/>'),
   trash: svgIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>'),
   box: svgIcon('<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/>'),
   restore: svgIcon('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>'),

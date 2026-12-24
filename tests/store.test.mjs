@@ -1,4 +1,4 @@
-// Unit tests for plan archiving in src/js/store.js, against an in-memory stand-in for the db capability.
+// Unit tests for plan archiving and renaming in src/js/store.js, against an in-memory stand-in for the db capability.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const loadStore = () => new Function("dbg", readFileSync(path.join(root, "src/js/store.js"), "utf8") + "\nreturn { store, isArchived, splitArchived };")({ log() {} });
+const loadStore = () => new Function("dbg", readFileSync(path.join(root, "src/js/store.js"), "utf8") + "\nreturn { store, isArchived, splitArchived, planName, PLAN_NAME_MAX };")({ log() {} });
 
 // Same shape as devCaps' db in src/js/caps.js, including the frozen snapshots the real db returns.
 function memoryDb() {
@@ -69,4 +69,34 @@ test("splitArchived separates the lists and orders the archive newest first", as
   const { active, archived } = splitArchived(await store.listPlans());
   assert.deepEqual(active.map((x) => x.plan.id), ["b"]);
   assert.deepEqual(archived.map((x) => x.plan.id), ["c", "a"]);
+});
+
+test("renaming sets name, tidies whitespace and keeps the topic", async () => {
+  const { store, planName } = await setup();
+  const saved = await store.renamePlan("a", "  My \n  loops  ");
+  assert.equal(planName(saved), "My loops");
+  assert.equal((await store.getPlan("a")).name, "My loops");
+  assert.equal(saved.topic, "t a");
+});
+
+test("a blank name or the topic itself removes the custom name", async () => {
+  const { store, planName } = await setup();
+  for (const name of ["   ", "t a"]) {
+    await store.renamePlan("a", "custom");
+    const saved = await store.renamePlan("a", name);
+    assert.equal("name" in saved, false);
+    assert.equal(planName(saved), "t a");
+  }
+});
+
+test("a long name is cut to the limit", async () => {
+  const { store, PLAN_NAME_MAX } = await setup();
+  const saved = await store.renamePlan("a", "x".repeat(PLAN_NAME_MAX + 20));
+  assert.equal(saved.name.length, PLAN_NAME_MAX);
+});
+
+test("renaming a missing plan returns null and writes nothing", async () => {
+  const { store, db } = await setup();
+  assert.equal(await store.renamePlan("nope", "x"), null);
+  assert.equal(db.all["data/users/u1/profile/plans/nope"], undefined);
 });

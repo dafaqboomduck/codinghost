@@ -199,6 +199,8 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); outline: 2
 .plan-item .bar { grid-column: 1 / -1; height: 2px; background: var(--sunken); margin-top: 10px; }
 .plan-item .bar > i { display: block; height: 100%; background: var(--ok); }
 .plan-item .confirm { grid-column: 1 / -1; margin: 10px 0 12px; position: relative; z-index: 1; }
+.plan-item .rename { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-item .rename input { flex: 1 1 200px; min-width: 0; }
 .plan-item.is-archived .t { color: var(--muted); }
 .plans-empty { color: var(--muted); font-size: 14px; padding: 4px 0; max-width: 56ch; }
 .plans-empty strong { color: var(--fg); font-weight: 500; }

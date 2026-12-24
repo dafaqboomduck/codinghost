@@ -307,6 +307,24 @@ try {
     await page.click("[role=tab] >> text=Archived 1");
     await page.locator(".plan-item.is-archived").waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, "home-archived.png"), fullPage: true });
+    // Rename: Escape keeps the old name, Save sets the new one, blank goes back to the topic.
+    const title = page.locator(".plan-item .t");
+    const nameBox = page.getByLabel("Plan name");
+    const topic = await title.textContent();
+    await menuItem("Rename");
+    await nameBox.fill("Discarded");
+    await page.keyboard.press("Escape");
+    assert.equal(await title.textContent(), topic);
+    await menuItem("Rename");
+    await nameBox.fill("My own name");
+    if (shots) await page.screenshot({ path: path.join(shots, "home-rename.png"), fullPage: true });
+    await page.keyboard.press("Enter");
+    await page.locator(".plan-item .t", { hasText: "My own name" }).waitFor();
+    await menuItem("Rename");
+    await nameBox.fill("");
+    await page.click(".rename >> text=Save");
+    await title.waitFor();
+    assert.equal(await title.textContent(), topic);
     // Escape closes the menu without acting.
     await page.click(".plan-item >> button[aria-label^='More actions for']");
     await page.keyboard.press("Escape");

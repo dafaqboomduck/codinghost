@@ -177,7 +177,7 @@ function renderStrip() {
   const done = countDone(S.plan, S.progress);
   const total = S.plan.exercises.length;
   strip.append(
-    h("div", { class: "course-name" }, h("h1", { class: "course-title", text: S.plan.topic }), h("span", { class: "course-level", text: "· " + S.plan.level })),
+    h("div", { class: "course-name" }, h("h1", { class: "course-title", text: planName(S.plan) }), h("span", { class: "course-level", text: "· " + S.plan.level })),
     h("div", { class: "course-progress" }, track,
       h("span", { class: "count tabnum", title: done + " of " + total + " done", "aria-label": done + " of " + total + " exercises done", text: done + "/" + total })),
   );

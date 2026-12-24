@@ -6,13 +6,13 @@ function renderComplete() {
   const passed = states.filter((s) => s.status === "passed").length;
   const withSolution = states.filter((s) => s.status === "solution_shown").length;
   const hints = states.reduce((n, s) => n + (s.hints_used || 0), 0);
-  setCrumb(plan.topic + " · complete");
+  setCrumb(planName(plan) + " · complete");
   renderRuntimeChip(false);
   viewEl.textContent = "";
   viewEl.append(h("div", { class: "complete" },
     h("div", { class: "stack", style: "gap: 6px" },
       h("p", { class: "eyebrow", text: plan.level + " · plan complete" }),
-      h("h1", { text: plan.topic }),
+      h("h1", { text: planName(plan) }),
       plan.summary ? h("p", { class: "muted", text: plan.summary }) : null,
     ),
     h("div", { class: "stats" },

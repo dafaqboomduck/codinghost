@@ -307,6 +307,10 @@ try {
     await page.click("[role=tab] >> text=Archived 1");
     await page.locator(".plan-item.is-archived").waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, "home-archived.png"), fullPage: true });
+    await page.click(".plan-item", { button: "right" });
+    await page.locator(".menu").waitFor();
+    await page.click("h1", { button: "right" });
+    assert.equal(await page.locator(".menu").count(), 0, "menu left open after right-click elsewhere");
     // Escape closes the menu without acting.
     await page.click(".plan-item >> button[aria-label^='More actions for']");
     await page.keyboard.press("Escape");

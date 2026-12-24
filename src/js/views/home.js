@@ -190,7 +190,9 @@ function planRow({ plan, progress }) {
   const archived = isArchived(plan);
   const when = archived ? plan.archived_at : (progress && progress.updated_at) || plan.created_at;
   const action = done === total ? "Review" : done ? "Continue" : "Start";
-  return h("div", { class: "plan-item" + (archived ? " is-archived" : "") },
+  // Right-click, long-press and the Menu key open the row's own menu in place of the browser's.
+  const oncontextmenu = (e) => { e.preventDefault(); S.menu = plan.id; renderHome(); };
+  return h("div", { class: "plan-item" + (archived ? " is-archived" : ""), oncontextmenu },
     // The title button stretches over the whole row (CSS ::after), so the row opens the plan and the ⋯ menu sits above it.
     h("button", { class: "t", type: "button", title: action + " " + plan.topic, onclick: () => openPlan(plan, progress), text: plan.topic }),
     h("span", { class: "m" },
@@ -236,15 +238,27 @@ function closeMenu(e) {
   if (!S.menu) return;
   if (e.type === "keydown" && e.key !== "Escape") return;
   if (e.type === "click" && e.target.closest(".menu")) return;
+  // A plan row that took the right-click has already opened its own menu.
+  if (e.type === "contextmenu" && e.defaultPrevented) return;
   const id = S.menu;
   S.menu = null;
   if (S.plan || S.gen) return;
+  // No re-render on right-click: it would detach the element the browser's menu is about to act on.
+  if (e.type === "contextmenu") {
+    const menu = document.querySelector(".menu-wrap > .menu");
+    if (menu) {
+      menu.previousElementSibling.setAttribute("aria-expanded", "false");
+      menu.remove();
+    }
+    return;
+  }
   renderHome();
   // Escape hands focus back to the toggle, which renderHome just rebuilt.
   if (e.type === "keydown") { const btn = document.querySelector('.menu-wrap > button[data-plan="' + CSS.escape(id) + '"]'); if (btn) btn.focus(); }
 }
 document.addEventListener("click", closeMenu);
 document.addEventListener("keydown", closeMenu);
+document.addEventListener("contextmenu", closeMenu);
 
 async function setArchived(id, archived) {
   S.confirm = null;

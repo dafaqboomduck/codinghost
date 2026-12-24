@@ -43,13 +43,15 @@ function renderRuntimeChip(show) {
   const st = L.runner.status;
   chip.className = "chip " + (st.state === "ready" ? "ok" : st.state === "failed" ? "bad" : "warn");
   chip.textContent = L.label + (st.state === "ready" ? " ready" : st.state === "failed" ? " unavailable" : " loading");
-  chip.title = st.state === "failed" ? st.detail : st.state !== "ready" ? "" : L.id === "python" ? "Pyodide 0.26.4, " + (st.mode === "worker" ? "Web Worker" : "main thread") : "Runs in a Web Worker";
+  const ready = { python: "Pyodide 0.26.4, " + (st.mode === "worker" ? "Web Worker" : "main thread"), c: "xcc compiler (WebAssembly), Web Worker" };
+  chip.title = st.state === "failed" ? st.detail : st.state !== "ready" ? "" : ready[L.id] || "Runs in a Web Worker";
 }
 
-runner.onStatus(() => {
+// Every runtime that can change state redraws what depends on it: Python and C load in the background.
+Object.values(LANGS).forEach((L) => L.runner.onStatus(() => {
   renderRuntimeChip();
   if (S.plan && document.getElementById("actions")) renderActions();
   if (document.getElementById("new-plan")) updateLanguageGate();
-});
+}));
 
 document.getElementById("brand").addEventListener("click", () => goHome());

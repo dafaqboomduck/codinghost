@@ -47,6 +47,33 @@ A general topic such as "data processing" or "text parsing" is fine: write it wi
       exampleRule: "logs its results with console.log, with the logged output in a comment after each call",
       idiom: "more idiomatic modern JavaScript",
     },
+    // C tests are pasted into a generated harness as fn(args_c) and compared by return type
+    // (see cHarnessSource), which is why the return types and literals are so restricted.
+    c: {
+      course: "C",
+      fence: "c",
+      pageTool: "strlen()",
+      example: `char name[] = \\"Ada\\";\\nprintf(\\"%zu\\\\n\\", strlen(name));  // 3`,
+      fnName: "snake_case_name",
+      starter: `#include <stdbool.h>\\n#include <stdio.h>\\n\\nint snake_case_name(int a, int b) {\\n    // One-line description of what it returns.\\n    return 0;\\n}\\n`,
+      solution: `#include <stdbool.h>\\n#include <stdio.h>\\n\\nint snake_case_name(int a, int b) {\\n    return a + b;\\n}\\n`,
+      test: `"args_c": "2, 3", "expected_c": "5"`,
+      runtime: "The learner's code is compiled in the browser by a small C11 compiler that targets WebAssembly. int and long are 32 bits; long long is 64 bits. Only these standard headers exist: stdio.h, stdlib.h, string.h, ctype.h, math.h, stdbool.h, stdint.h, inttypes.h, limits.h, float.h, stddef.h, stdarg.h, assert.h, errno.h, time.h. Its library lacks these standard functions, so never use them: fmax, fmin, trunc, hypot, cbrt, exp2, lround, llround, the float versions such as sqrtf or powf, abort, div, strcasecmp, strncasecmp, isblank and clock. There are no POSIX or operating-system APIs, no threads, no files, no network, and stdin is empty.",
+      unsupported: `Then decide whether the topic is about a library, API or language outside standard C (for example C++, ncurses, SDL, OpenGL, GTK, libcurl, pthreads, sockets, fork or other POSIX system calls, or the Windows API). If it is, do not write a plan. Reply with only this JSON object:
+{"unsupported_package": "the library or API name", "suggestion": "a related topic that needs only standard C"}
+A general topic such as "text parsing" or "memory management" is fine: write it with standard C (arrays, pointers, structs, malloc and free, string.h, ctype.h, math.h and so on).`,
+      exercise: `- Every exercise asks the learner to write ONE function, named in "function_name" in snake_case. It returns one of these types: int, long long, unsigned int, double, bool, char, or a string (char * or const char *). Never void, a struct, or a pointer to anything other than char: a task that changes an array or a struct returns something the tests can check instead, such as a count, a sum or one element.
+- No main(), no scanf() or other input, no printing required, no files. Only the standard headers listed above.
+- A function that returns a new string returns memory from malloc (the learner need not free it in the tests) or a static buffer.
+- If a parameter is a struct, "starter_code" defines the struct type above the function, and "reference_solution" defines it the same way.
+- "reference_solution" starts with the same #include lines as "starter_code", so a learner who copies it into the editor can still printf.
+- "starter_code" is the #include lines the task needs (stdbool.h for bool, string.h, stdlib.h and so on) plus always #include <stdio.h> so the learner can printf while debugging, then the function with its parameters, a one-line comment that says what it returns, and a placeholder return of the right type (0, false, '\\\\0' or NULL), so it compiles as it is.`,
+      literals: `- "args_c" is the argument list exactly as it goes between the parentheses of the call, for example "2, 3" or "\\"hello\\"", and "" when the function takes no arguments. An array argument is a compound literal followed by its length, for example "(int[]){3, 1, 2}, 3". A string the function writes into must be a writable array, for example "(char[]){\\"hello\\"}". A struct argument is a compound literal, for example "(struct point){1, 2}" or "&(struct point){1, 2}".
+- "expected_c" is a C constant of the return value: an integer, true or false, a character literal such as 'a', a string literal such as "abc", or NULL. Never a variable, a function call or an array. Strings are compared with strcmp; doubles with a 1e-9 tolerance.
+- Avoid double results unless the task says how to round them. Avoid results that depend on undefined behavior, uninitialized memory or the size of a pointer.`,
+      exampleRule: "prints its results with printf, with the printed output in a comment after each call",
+      idiom: "clearer, safer C (const for read-only pointers, bounds checks, freeing what is allocated)",
+    },
   };
   const textOf = (lang) => TEXT[lang.id];
 
@@ -109,6 +136,7 @@ ${t.literals}
   const AREAS = {
     python: ["strings", "lists", "dictionaries", "sets", "tuples and unpacking", "loops", "conditionals", "functions", "recursion", "comprehensions", "sorting", "searching", "string formatting", "regular expressions", "dates and times", "math and number puzzles", "itertools", "collections", "error handling", "generators", "text parsing", "csv and json data", "simple algorithms", "grids and 2D lists", "classes used by a function", "bit manipulation", "statistics", "matrices"],
     javascript: ["strings", "arrays", "objects", "Map and Set", "loops", "conditionals", "functions", "closures", "recursion", "array methods", "sorting", "searching", "template literals", "regular expressions", "dates", "math and number puzzles", "destructuring", "spread and rest", "error handling", "generators", "text parsing", "JSON data", "simple algorithms", "grids and 2D arrays", "higher-order functions", "bit manipulation", "statistics", "matrices"],
+    c: ["strings and char arrays", "arrays", "pointers", "pointer arithmetic", "loops", "conditionals", "functions", "recursion", "structs", "malloc and free", "string.h functions", "ctype.h character tests", "sorting", "searching", "bit manipulation", "integer types and overflow", "math and number puzzles", "2D arrays", "snprintf formatting", "simple algorithms", "text parsing", "enums and switch", "const and pointers", "statistics", "matrices", "linked lists"],
   };
 
   // When topic is null, Claude picks one the learner has not practiced, avoiding the topics in `practiced`.

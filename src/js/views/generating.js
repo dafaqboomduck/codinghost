@@ -103,12 +103,18 @@ function renderGenerating() {
   ));
 }
 
+// How each language explains a refused library: the kind of topic to try instead, and why it cannot run.
+const UNSUPPORTED_TEXT = {
+  python: { scope: "standard library", why: (pkg) => "The " + pkg + " package is not available here. CodingHost runs Python in your browser with only the standard library" },
+  javascript: { scope: "core JavaScript", why: (pkg) => pkg + " is not available here. CodingHost runs plain JavaScript in your browser, without libraries, the DOM or Node.js" },
+  c: { scope: "standard C", why: (pkg) => pkg + " is not available here. CodingHost compiles C in your browser with only the C standard library, without POSIX calls, threads, files or other libraries" },
+};
+
 function unsupportedPackageError(lang, raw) {
   const pkg = String(raw.unsupported_package).slice(0, 60);
-  const suggestion = raw.suggestion ? " Try a " + (lang.id === "python" ? "standard library" : "core JavaScript") + " topic instead, for example: " + String(raw.suggestion).slice(0, 120) + "." : "";
-  const why = lang.id === "python"
-    ? "The " + pkg + " package is not available here. CodingHost runs Python in your browser with only the standard library"
-    : pkg + " is not available here. CodingHost runs plain JavaScript in your browser, without libraries, the DOM or Node.js";
+  const text = UNSUPPORTED_TEXT[lang.id] || UNSUPPORTED_TEXT.python;
+  const suggestion = raw.suggestion ? " Try a " + text.scope + " topic instead, for example: " + String(raw.suggestion).slice(0, 120) + "." : "";
+  const why = text.why(pkg);
   return { code: "unsupported", message: why + ", so it cannot build a plan about " + pkg + "." + suggestion };
 }
 
